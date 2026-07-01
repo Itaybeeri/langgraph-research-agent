@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
-from .nodes import (
+from research_agent.nodes import (
     fan_out_searches,
     plan_node,
     reason_node,
@@ -38,7 +38,7 @@ from .nodes import (
     search_node,
     write_node,
 )
-from .state import ResearchState
+from research_agent.state import ResearchState
 
 
 def build_graph():

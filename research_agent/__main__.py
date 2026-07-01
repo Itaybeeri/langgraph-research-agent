@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Imported after the key check so a missing key gives a clean message
     # rather than an import-time failure.
-    from .graph import graph
+    from research_agent.graph import graph
 
     print(f"Researching: {question}")
     for chunk in graph.stream({"question": question}, stream_mode="updates"):

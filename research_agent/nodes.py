@@ -14,8 +14,8 @@ from langchain_anthropic import ChatAnthropic
 from langgraph.types import Send
 from pydantic import BaseModel, Field
 
-from .state import ResearchState
-from .tools import web_search
+from research_agent.state import ResearchState
+from research_agent.tools import web_search
 
 # claude-opus-4-8 is Anthropic's most capable model. Override with the env var
 # (e.g. claude-sonnet-5) for cheaper/faster runs.
