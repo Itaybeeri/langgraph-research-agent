@@ -1,0 +1,29 @@
+[project]
+name = "research-agent"
+version = "0.1.0"
+description = "A LangGraph research assistant: a reasoning-loop agent that plans, searches the web in parallel, and synthesizes a sourced answer."
+requires-python = ">=3.10"
+dependencies = [
+    "langgraph>=0.2.50",
+    "langchain-anthropic>=0.3.0",
+    "langchain-tavily>=0.1.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+research-agent = "research_agent.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["research_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
