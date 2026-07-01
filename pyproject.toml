@@ -11,6 +11,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+web = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.29.0",
+]
 dev = [
     "pytest>=8.0.0",
     "langgraph-cli[inmem]>=0.1.0",
@@ -18,13 +22,17 @@ dev = [
 
 [project.scripts]
 research-agent = "research_agent.__main__:main"
+research-portal = "web.app:run"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["research_agent"]
+packages = ["research_agent", "web"]
+
+[tool.setuptools.package-data]
+web = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

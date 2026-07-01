@@ -48,6 +48,15 @@ def _print_update(node: str, update: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Answers can contain characters (arrows, em-dashes, accents) that a legacy
+    # Windows console codepage can't encode. Force UTF-8 so printing never
+    # crashes; fall back gracefully on very old interpreters.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
     load_dotenv()
 
     parser = argparse.ArgumentParser(

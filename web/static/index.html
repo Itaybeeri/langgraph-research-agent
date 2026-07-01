@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Research Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --border: #2a2f3a;
+    --text: #e6e9ef; --muted: #9aa4b2; --accent: #6ea8fe; --accent2: #7ee787;
+    --shadow: 0 8px 30px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 70% -10%, #1a2030 0%, var(--bg) 55%);
+    color: var(--text); font: 15px/1.6 -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 40px 20px 80px; }
+  header h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.02em; }
+  header p { color: var(--muted); margin: 0 0 28px; }
+  header .accent { color: var(--accent); }
+  form { display: flex; gap: 10px; margin-bottom: 26px; }
+  input[type=text] {
+    flex: 1; background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 14px 16px; border-radius: 12px; font-size: 15px; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #0b1020; border: 0; padding: 0 22px; border-radius: 12px;
+    font-weight: 600; font-size: 15px; cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; margin-bottom: 18px; box-shadow: var(--shadow);
+  }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; }
+  .step { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .step:last-child { border-bottom: 0; }
+  .badge {
+    flex: none; width: 74px; text-align: center; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .05em; padding: 4px 0; border-radius: 6px; height: fit-content;
+  }
+  .b-plan   { background: #23314f; color: #9cc4ff; }
+  .b-search { background: #2a2340; color: #c9a6ff; }
+  .b-reason { background: #1f3a2e; color: #86e0aa; }
+  .step .body { flex: 1; }
+  .step .body .q { color: var(--muted); }
+  .step a { color: var(--accent); text-decoration: none; }
+  .step a:hover { text-decoration: underline; }
+  .loop { color: #ffcb6b; }
+  .answer { line-height: 1.7; }
+  .answer h1 { font-size: 22px; } .answer h2 { font-size: 18px; margin-top: 22px; }
+  .answer a { color: var(--accent); }
+  .answer table { border-collapse: collapse; width: 100%; margin: 14px 0; }
+  .answer th, .answer td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  .answer code { background: var(--panel2); padding: 2px 6px; border-radius: 5px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--muted);
+    border-top-color: var(--accent); border-radius:50%; animation: spin .8s linear infinite; vertical-align:-2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .muted { color: var(--muted); }
+  .err { color: #ff8f8f; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Research <span class="accent">Agent</span></h1>
+    <p>Plans &rarr; searches the web in parallel &rarr; reasons in a loop &rarr; writes a sourced answer.</p>
+  </header>
+
+  <form id="form">
+    <input id="q" type="text" placeholder="Ask a research question…" autocomplete="off"
+           value="What are the main trade-offs between LangGraph and CrewAI?" />
+    <button id="go" type="submit">Research</button>
+  </form>
+
+  <div id="steps" class="card hidden">
+    <h2>Agent steps <span id="status"></span></h2>
+    <div id="stepList"></div>
+  </div>
+
+  <div id="answerCard" class="card hidden">
+    <h2>Answer</h2>
+    <div id="answer" class="answer"></div>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById('form');
+  const qInput = document.getElementById('q');
+  const goBtn = document.getElementById('go');
+  const stepsCard = document.getElementById('steps');
+  const stepList = document.getElementById('stepList');
+  const statusEl = document.getElementById('status');
+  const answerCard = document.getElementById('answerCard');
+  const answerEl = document.getElementById('answer');
+  let es = null;
+
+  function addStep(badgeClass, label, html) {
+    const row = document.createElement('div');
+    row.className = 'step';
+    row.innerHTML = `<span class="badge ${badgeClass}">${label}</span><div class="body">${html}</div>`;
+    stepList.appendChild(row);
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = qInput.value.trim();
+    if (!q) return;
+    if (es) es.close();
+
+    stepList.innerHTML = '';
+    answerEl.innerHTML = '';
+    answerCard.classList.add('hidden');
+    stepsCard.classList.remove('hidden');
+    statusEl.innerHTML = '<span class="spinner"></span>';
+    goBtn.disabled = true;
+
+    es = new EventSource('/api/research?q=' + encodeURIComponent(q));
+
+    es.addEventListener('plan', (ev) => {
+      const d = JSON.parse(ev.data);
+      const items = d.sub_queries.map(s => `<div class="q">• ${s}</div>`).join('');
+      addStep('b-plan', 'Plan', `<b>Decomposed into ${d.sub_queries.length} searches:</b>${items}`);
+    });
+
+    es.addEventListener('search', (ev) => {
+      const d = JSON.parse(ev.data);
+      d.results.forEach(r => {
+        addStep('b-search', 'Search',
+          `<a href="${r.url}" target="_blank" rel="noopener">${r.title || r.url}</a>` +
+          `<div class="q">for: ${r.query}</div>`);
+      });
+    });
+
+    es.addEventListener('reason', (ev) => {
+      const d = JSON.parse(ev.data);
+      if (d.have_enough) {
+        addStep('b-reason', 'Reason', 'Enough information gathered → writing the answer.');
+      } else {
+        const nq = (d.next_queries || []).map(s => `<div class="q">• ${s}</div>`).join('');
+        addStep('b-reason', 'Reason', `<span class="loop">Gaps remain → searching again:</span>${nq}`);
+      }
+    });
+
+    es.addEventListener('answer', (ev) => {
+      const d = JSON.parse(ev.data);
+      answerEl.innerHTML = marked.parse(d.answer || '');
+      answerCard.classList.remove('hidden');
+    });
+
+    es.addEventListener('done', () => {
+      statusEl.textContent = '✓ done';
+      goBtn.disabled = false;
+      es.close();
+    });
+
+    es.addEventListener('error', (ev) => {
+      let msg = 'Stream error.';
+      try { msg = JSON.parse(ev.data).message; } catch (_) {}
+      statusEl.innerHTML = `<span class="err">${msg}</span>`;
+      goBtn.disabled = false;
+      if (es) es.close();
+    });
+  });
+</script>
+</body>
+</html>

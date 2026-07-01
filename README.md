@@ -11,7 +11,7 @@ than following a hardcoded script.
 - **Framework:** [LangGraph](https://langchain-ai.github.io/langgraph/) (the LangChain team's graph-based agent framework)
 - **Model:** Claude (`claude-opus-4-8`) via `langchain-anthropic`
 - **Search:** [Tavily](https://tavily.com) (a web-search API built for LLM agents)
-- **Interfaces:** a CLI *and* the LangGraph visual dev studio, over the same graph
+- **Interfaces:** a CLI, a self-hosted web portal, *and* the LangGraph dev studio — all over the same graph
 
 ---
 
@@ -138,6 +138,21 @@ and watch each node light up, inspect the state at every step, and trace the
 reason→search loop visually. The final answer appears in the chat panel (the
 graph mirrors it into a `messages` field for exactly this), and the full state —
 including every search result — is available in the run's state view.
+
+### Web portal — a self-hosted UI, no login required
+
+A small FastAPI portal that streams the agent's steps live and renders the
+answer as Markdown. Unlike LangGraph Studio it needs no LangSmith account —
+it's served entirely from your machine.
+
+```bash
+pip install -e ".[web]"     # one-time: install FastAPI + uvicorn
+python -m web               # or: research-portal
+```
+
+Then open **http://127.0.0.1:8000**, type a question, and watch the plan →
+search → reason → write steps appear as they happen, followed by the rendered
+answer with clickable sources. Configure with `PORTAL_HOST` / `PORTAL_PORT`.
 
 ---
 
