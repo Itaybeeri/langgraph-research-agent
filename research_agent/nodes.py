@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 
 from langchain_anthropic import ChatAnthropic
+from langchain_core.messages import AIMessage
 from langgraph.types import Send
 from pydantic import BaseModel, Field
 
@@ -63,7 +64,12 @@ class Assessment(BaseModel):
 
 
 def plan_node(state: ResearchState) -> dict:
-    """Decompose the question into parallel sub-queries."""
+    """Decompose the question into parallel sub-queries.
+
+    Accepts the question either from the ``question`` field (CLI / input form)
+    or, when driven from the Studio chat panel, from the latest chat message.
+    Returns ``question`` so the downstream nodes always have it set."""
+    question = _resolve_question(state)
     llm = _llm().with_structured_output(Plan)
     plan: Plan = llm.invoke(
         [
@@ -73,10 +79,10 @@ def plan_node(state: ResearchState) -> dict:
                 "focused web-search queries that can be run independently and in "
                 "parallel. Prefer 2-3 queries; use 1 only for very simple questions.",
             ),
-            ("human", state["question"]),
+            ("human", question),
         ]
     )
-    return {"sub_queries": plan.sub_queries[:4], "iterations": 1}
+    return {"question": question, "sub_queries": plan.sub_queries[:4], "iterations": 1}
 
 
 def search_node(state: ResearchState) -> dict:
@@ -135,7 +141,10 @@ def write_node(state: ResearchState) -> dict:
             ),
         ]
     )
-    return {"answer": _text_of(message)}
+    answer = _text_of(message)
+    # Return both: `answer` for the CLI, and a chat message so the answer shows
+    # up in the LangGraph Studio chat panel.
+    return {"answer": answer, "messages": [AIMessage(content=answer)]}
 
 
 # --- Routing (conditional edges) --------------------------------------------
@@ -161,6 +170,25 @@ def route_after_reason(state: ResearchState):
 
 
 # --- Helpers ----------------------------------------------------------------
+
+
+def _resolve_question(state: ResearchState) -> str:
+    """Get the question from the ``question`` field, or fall back to the most
+    recent human chat message (how the Studio chat panel supplies input)."""
+    question = state.get("question")
+    if question:
+        return question
+    for message in reversed(state.get("messages", []) or []):
+        # BaseMessage objects expose `.type` ("human"/"ai"); dicts use "role".
+        role = getattr(message, "type", None) or (
+            message.get("role") if isinstance(message, dict) else None
+        )
+        if role in ("human", "user"):
+            content = getattr(message, "content", None)
+            if content is None and isinstance(message, dict):
+                content = message.get("content", "")
+            return content if isinstance(content, str) else str(content)
+    return ""
 
 
 def _format_results(results: list[dict]) -> str:

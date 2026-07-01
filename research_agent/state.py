@@ -11,6 +11,9 @@ from __future__ import annotations
 import operator
 from typing import Annotated, TypedDict
 
+from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
+
 
 class ResearchState(TypedDict, total=False):
     """Shared state for the research graph.
@@ -30,6 +33,10 @@ class ResearchState(TypedDict, total=False):
         have_enough: Set by ``reason`` -- True once the results are sufficient
             to answer, which routes the graph to ``write``.
         answer: The final synthesized answer with sources. Set by ``write``.
+        messages: Chat-style transcript, mirrored so the LangGraph Studio chat
+            panel can render the conversation. The ``add_messages`` reducer
+            appends rather than overwrites. Not used by the CLI, which reads
+            ``answer`` directly.
     """
 
     question: str
@@ -39,3 +46,4 @@ class ResearchState(TypedDict, total=False):
     iterations: int
     have_enough: bool
     answer: str
+    messages: Annotated[list[AnyMessage], add_messages]

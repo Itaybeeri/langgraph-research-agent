@@ -135,7 +135,9 @@ langgraph dev
 
 This opens LangGraph Studio in your browser, where you can run the *same* graph
 and watch each node light up, inspect the state at every step, and trace the
-reason→search loop visually.
+reason→search loop visually. The final answer appears in the chat panel (the
+graph mirrors it into a `messages` field for exactly this), and the full state —
+including every search result — is available in the run's state view.
 
 ---
 
@@ -165,6 +167,8 @@ All optional; set in `.env` or the environment:
 | `TAVILY_API_KEY` | *(required)* | Tavily search key. |
 | `RESEARCH_AGENT_MODEL` | `claude-opus-4-8` | Any Claude model id. Use `claude-sonnet-5` for cheaper/faster runs. |
 | `RESEARCH_AGENT_MAX_ITERATIONS` | `3` | Max reason→search loops before the agent must answer. |
+| `LANGSMITH_API_KEY` | *(optional)* | Enables [LangSmith](https://smith.langchain.com) tracing in `langgraph dev` / Studio. Not required to run the agent. |
+| `LANGSMITH_TRACING` | *(optional)* | Set to `true` alongside `LANGSMITH_API_KEY` to turn tracing on. |
 
 ---
 
